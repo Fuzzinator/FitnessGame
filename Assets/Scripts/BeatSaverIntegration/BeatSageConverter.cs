@@ -255,6 +255,7 @@ public static class BeatSageConverter
                     break;
                 }
             case DifficultyInfo.DifficultyEnum.Expert:
+            case DifficultyInfo.DifficultyEnum.ExpertPlus:
                 {
                     var time = 0.25f * Mathf.Round(value / 0.25f);
                     if (time - previousTime > .3)

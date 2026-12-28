@@ -46,7 +46,7 @@ public class SetSongFilter : MonoBehaviour
     private async UniTaskVoid GetCurrentFilter()
     {
         await UniTask.NextFrame();
-        var currentMethod = (int)SongInfoFilesReader.Instance.CurrentSortingMethod;
+        var currentMethod = (int)SongInfoFilesReader.Instance.CurrentFilterMethod;
         if(_dropdown.value == currentMethod)
         {
             return;

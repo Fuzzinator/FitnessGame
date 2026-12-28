@@ -861,6 +861,8 @@ public class SongInfo
             var hasHard = false;
             var expertInfo = new DifficultyInfo();
             var hasExpert = false;
+            var expertPlusInfo = new DifficultyInfo();
+            var hasExpertPlus = false;
 
             foreach (var difficulty in _difficultyBeatmaps)
             {
@@ -882,6 +884,10 @@ public class SongInfo
                         hasExpert = true;
                         expertInfo = difficulty;
                         break;
+                    case var b when difficulty.DifficultyRank <= DifficultyInfo.EXPERTPLUS:
+                        hasExpertPlus = true;
+                        expertPlusInfo = difficulty;
+                        break;
                 }
 
                 if (difficulty.DifficultyRank > hardestSet.DifficultyRank)
@@ -895,7 +901,7 @@ public class SongInfo
                 return;
             }
 
-            _difficultyBeatmaps = new DifficultyInfo[4];
+            _difficultyBeatmaps = new DifficultyInfo[hasExpertPlus ? 5 : 4];
             if (!hasEasy)
             {
                 easyInfo = SetDifficultyName(hardestSet, DifficultyInfo.EASY);
@@ -920,6 +926,10 @@ public class SongInfo
             _difficultyBeatmaps[1] = normalInfo;
             _difficultyBeatmaps[2] = hardInfo;
             _difficultyBeatmaps[3] = expertInfo;
+            if (hasExpertPlus)
+            {
+                _difficultyBeatmaps[4] = expertPlusInfo;
+            }
         }
 
         public static DifficultyInfo SetDifficultyName(DifficultyInfo info, int difficulty)

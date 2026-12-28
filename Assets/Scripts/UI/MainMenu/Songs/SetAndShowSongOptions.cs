@@ -220,6 +220,12 @@ public class SetAndShowSongOptions : MonoBehaviour
         _stopAutoPlay = true;
 
         var defaultSetting = SettingsManager.GetSetting(DefaultGameModeSetting, lowest);
+        // The saved mode may not exist on this map.
+        if (defaultSetting < 0 || defaultSetting >= _gameTypeToggles.Length ||
+            !_gameTypeToggles[defaultSetting].gameObject.activeSelf)
+        {
+            defaultSetting = lowest;
+        }
 
         _gameTypeToggles[defaultSetting].SetIsOnWithoutNotify(true);
         _gameTypeHighlighters[defaultSetting].OnValueChanged(true);
@@ -247,7 +253,7 @@ public class SetAndShowSongOptions : MonoBehaviour
         for (var i = 0; i < _activeDifficultySet.DifficultyInfos.Length; i++)
         {
             var difficulty = (int)_activeDifficultySet.DifficultyInfos[i].DifficultyAsEnum - 1;
-            if (difficulty < 0)
+            if (difficulty < 0 || difficulty >= _typeDifficultyToggles.Length)
             {
                 continue;
             }
@@ -268,7 +274,19 @@ public class SetAndShowSongOptions : MonoBehaviour
         _typeDifficultyTexts[0].transform.parent.gameObject.SetActive(true);
 
         _stopAutoPlay = true;
-        var defaultSetting = SettingsManager.GetSetting(DefaultDifficultySetting, lowest);
+        // Use the saved difficulty, or the nearest one this map has.
+        var preferred = SettingsManager.GetSetting(DefaultDifficultySetting, lowest);
+        var defaultSetting = lowest;
+        var closest = int.MaxValue;
+        for (var i = 0; i < _typeDifficultyToggles.Length; i++)
+        {
+            var distance = Mathf.Abs(i - preferred);
+            if (_typeDifficultyToggles[i].gameObject.activeSelf && distance < closest)
+            {
+                closest = distance;
+                defaultSetting = i;
+            }
+        }
 
         _typeDifficultyToggles[defaultSetting].SetIsOnWithoutNotify(true);
         _typeDifficultyHighlighters[defaultSetting].OnValueChanged(true);
@@ -320,7 +338,7 @@ public class SetAndShowSongOptions : MonoBehaviour
 
         _activeDifficultySet = _difficultySets[gameModeID];
 
-        SettingsManager.SetSetting(DefaultGameModeSetting, gameModeID);
+        SettingsManager.SetSetting(DefaultGameModeSetting, toggleID);
         UpdateAvailableDifficulties(updateDisplay);
     }
 
@@ -369,13 +387,13 @@ public class SetAndShowSongOptions : MonoBehaviour
                                                                                                 AssetManager.TryDeleteCustomSong(_songInfo);
                                                                                                 HideOptions();
                                                                                             });
-            dificultyID = (int)_activeDifficultySet.DifficultyInfos[0].DifficultyAsEnum - 1;
+            dificultyID = 0;
         }
 
         _selectedDifficulty = _activeDifficultySet.DifficultyInfos[dificultyID].Difficulty;
         _difficultyEnum = _activeDifficultySet.DifficultyInfos[dificultyID].DifficultyAsEnum;
 
-        SettingsManager.SetSetting(DefaultDifficultySetting, dificultyID);
+        SettingsManager.SetSetting(DefaultDifficultySetting, (int)_difficultyEnum - 1);
 
         if (!updateDisplay)
         {

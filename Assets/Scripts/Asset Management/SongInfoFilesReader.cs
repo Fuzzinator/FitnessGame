@@ -166,6 +166,11 @@ public class SongInfoFilesReader : MonoBehaviour
 
     public void TryDeleteSong(SongInfo info)
     {
+        TryDeleteSong(info, null);
+    }
+
+    public void TryDeleteSong(SongInfo info, System.Action onDeleted)
+    {
         if (!info.isCustomSong)
         {
             return;
@@ -175,7 +180,7 @@ public class SongInfoFilesReader : MonoBehaviour
             $"Are you sure you would like to permanently delete {info.SongName}?",
             "Delete Song?", "Confirm", "Cancel");
 
-        NotificationManager.RequestNotification(deleteVisuals, () => ConfirmDeleteSong(info));
+        NotificationManager.RequestNotification(deleteVisuals, () => ConfirmDeleteSong(info, onDeleted));
     }
 
     public void TryHideSong()
@@ -193,7 +198,7 @@ public class SongInfoFilesReader : MonoBehaviour
         NotificationManager.RequestNotification(hideVisuals, () => ConfirmHideSong(targetSongInfo));
     }
 
-    private void ConfirmDeleteSong(SongInfo targetSongInfo)
+    private void ConfirmDeleteSong(SongInfo targetSongInfo, System.Action onDeleted)
     {
         MainMenuUIController.Instance.RequestDisableUI(this);
 
@@ -220,7 +225,11 @@ public class SongInfoFilesReader : MonoBehaviour
             CustomSongsManager.RemoveFromRecord(targetSongInfo.SongID);
         }
 
-        PlaylistMaker.Instance.SetActiveItem(new SongInfo());
+        if (PlaylistMaker.Instance != null)
+        {
+            PlaylistMaker.Instance.SetActiveItem(new SongInfo());
+        }
+        onDeleted?.Invoke();
         MainMenuUIController.Instance.RequestEnableUI(this);
     }
 
