@@ -67,6 +67,7 @@ public struct DifficultyInfo
             var b when difficulty <= NORMAL => DifficultyEnum.Normal,
             var b when difficulty <= HARD => DifficultyEnum.Hard,
             var b when difficulty <= EXPERT => DifficultyEnum.Expert,
+            var b when difficulty <= EXPERTPLUS => DifficultyEnum.ExpertPlus,
             _ => DifficultyEnum.Unset
         };
     }
@@ -80,7 +81,7 @@ public struct DifficultyInfo
                 true when _difficultyRank <= EASY => EASYDISTANCE,
                 true when _difficultyRank <= NORMAL => NORMALDISTANCE,
                 true when _difficultyRank <= HARD => HARDDISTANCE,
-                true when _difficultyRank <= EXPERT => EXPERTDISTANCE,
+                true when _difficultyRank <= EXPERTPLUS => EXPERTDISTANCE,
                 _ => NORMALDISTANCE
             };
         }
@@ -162,7 +163,8 @@ public struct DifficultyInfo
         Easy = 1,
         Normal = 2,
         Hard = 3,
-        Expert = 4
+        Expert = 4,
+        ExpertPlus = 5
     }
 }
 
@@ -173,6 +175,7 @@ public static class EnumExtensions
     private static string NORMAL = "Normal";
     private static string HARD = "Hard";
     private static string EXPERT = "Expert";
+    private static string EXPERTPLUS = "ExpertPlus";
 
     public static string Readable(this DifficultyInfo.DifficultyEnum difficultyEnum)
     {
@@ -183,6 +186,7 @@ public static class EnumExtensions
             DifficultyInfo.DifficultyEnum.Normal => NORMAL,
             DifficultyInfo.DifficultyEnum.Hard => HARD,
             DifficultyInfo.DifficultyEnum.Expert => EXPERT,
+            DifficultyInfo.DifficultyEnum.ExpertPlus => EXPERTPLUS,
             _ => ""
         };
     }

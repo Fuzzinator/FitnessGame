@@ -55,7 +55,7 @@ public class AddToScore : MonoBehaviour, IValidHit
             true when difficulty <= DifficultyInfo.EASY => EASYMODIFIER,
             true when difficulty <= DifficultyInfo.NORMAL => NORMALMODIFIER,
             true when difficulty <= DifficultyInfo.HARD => HARDMODIFIER,
-            true when difficulty <= DifficultyInfo.EXPERT => EXPERTMODIFER,
+            true when difficulty <= DifficultyInfo.EXPERTPLUS => EXPERTMODIFER,
             _ => NORMALMODIFIER
         };
     }

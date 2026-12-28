@@ -665,7 +665,7 @@ public class AssetManager : MonoBehaviour
 
         if (songFailed)
         {
-            var visuals = new Notification.NotificationVisuals("Some songs failed to load and may have been corrupted. Corrupted songs have been automatically removed.", "Issue Reading Songs", "Okay");
+            var visuals = new Notification.NotificationVisuals("Some songs could not be read and were skipped. Their folders have not been deleted.", "Issue Reading Songs", "Okay");
             NotificationManager.RequestNotification(visuals);
         }
     }
@@ -715,7 +715,7 @@ public class AssetManager : MonoBehaviour
 
             if (hasBeenPromptedToHelp)
             {
-                var visuals = new Notification.NotificationVisuals("The song has failed to load and may be corrupted. Corrupted songs are automatically removed and have to be redownloaded.", "Failed Reading Song", "Okay");
+                var visuals = new Notification.NotificationVisuals("The song could not be read. Its folder has not been deleted.", "Failed Reading Song", "Okay");
                 NotificationManager.RequestNotification(visuals);
             }
         }
@@ -898,17 +898,13 @@ public class AssetManager : MonoBehaviour
     public static async UniTask<SongInfo> GetSingleCustomSong(string fileLocation, CancellationToken token, string songID = null, float songScore = -1f, bool skipUpdating = false)
     {
         var fileCorrupted = false;
+        BeatSaberV4Converter.TryConvert(fileLocation);
 
         var info = new DirectoryInfo(fileLocation);
         var creationDate = info.CreationTime;
         var files = info.GetFiles();
-        if (files.Length == 0)
-        {
-            info.Delete(true);
-        }
 
         FileInfo readOnlyFile = null;
-        FileInfo songFile = null;
 
         foreach (var file in files)
         {
@@ -921,40 +917,22 @@ public class AssetManager : MonoBehaviour
                     || string.Equals(file.Name, ALTSONGINFONAME, StringComparison.InvariantCultureIgnoreCase)
                     || string.Equals(file.Name, ConvertedAltSongInfoName, StringComparison.InvariantCultureIgnoreCase))
             {
-
                 if (file.IsReadOnly)
                 {
                     readOnlyFile = file;
                     continue;
                 }
-                songFile = file;
-                var songInfo = await TryProcessSong(fileLocation, creationDate, info, file, skipUpdating, songID, songScore, token);
-                fileCorrupted = songInfo == null;
-                if (fileCorrupted && readOnlyFile == null)
-                {
-                    DeleteCorruptedFile(info).Forget();
-                }
-                return songInfo;
+                return await TryProcessSong(fileLocation, creationDate, info, file, skipUpdating, songID, songScore, token);
             }
         }
 
-        if (songFile == null && readOnlyFile != null)
+        if (readOnlyFile != null)
         {
-            var songInfo = await TryProcessSong(fileLocation, creationDate, info, readOnlyFile, skipUpdating, songID, songScore, token);
-            fileCorrupted = songInfo == null;
-            if (fileCorrupted && readOnlyFile == null)
-            {
-                DeleteCorruptedFile(info).Forget();
-            }
-
-            return songInfo;
+            return await TryProcessSong(fileLocation, creationDate, info, readOnlyFile, skipUpdating, songID, songScore, token);
         }
 
-
-        if (fileCorrupted && readOnlyFile == null)
-        {
-            DeleteCorruptedFile(info).Forget();
-        }
+        // Unreadable folders are left on disk for the player to inspect.
+        Debug.LogWarning($"Skipping song folder with no readable info file: {fileLocation}");
         return null;
     }
 
@@ -1113,12 +1091,6 @@ public class AssetManager : MonoBehaviour
         }
         songInfo.DownloadedDate = creationDate;
         return songInfo;
-    }
-
-    private static async UniTaskVoid DeleteCorruptedFile(DirectoryInfo dirInfo)
-    {
-        await UniTask.DelayFrame(1);
-        dirInfo.Delete(true);
     }
 
     public static bool TryDeleteCustomSong(SongInfo info)

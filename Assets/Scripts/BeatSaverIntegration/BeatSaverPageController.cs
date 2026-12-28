@@ -93,7 +93,7 @@ public class BeatSaverPageController : MonoBehaviour
     private const int CuratedSortMode = 3;
 
     private const string SONGINFOFORMAT =
-        "<voffset=10>Song Name:           {0}\nSong Author:<line-indent=1>         {1}<line-indent=0>\nLevel Author:<line-indent=1>         {2}<line-indent=0>\nSong Length:         <line-indent=1>{3}:{4}<line-indent=0>\nSong Score:          <line-indent=1> {5}<line-indent=0>\nSong BPM:             <line-indent=0>{6}<line-indent=0>\nUpload Date:         <line-indent=2>{7}<line-indent=0>";
+        "<voffset=10>Song Name:           {0}\nSong Author:<line-indent=1>         {1}<line-indent=0>\nLevel Author:<line-indent=1>         {2}<line-indent=0>\nSong Length:         <line-indent=1>{3}:{4:00}<line-indent=0>\nSong Score:          <line-indent=1> {5}<line-indent=0>\nSong BPM:             <line-indent=0>{6}<line-indent=0>\nUpload Date:         <line-indent=2>{7}<line-indent=0>";
 
     public void Initialize()
     {
@@ -1008,10 +1008,27 @@ public class BeatSaverPageController : MonoBehaviour
 
     public void DeleteSong()
     {
-        var beatmap = _activeBeatmap;
-        _deleteButton.interactable = false;
-        _playButton.interactable = false;
-        AssetManager.DeleteCustomSong(GetFolderName());
+        var folderName = GetFolderName();
+        var cell = _cellView;
+        var songInfo = SongInfoFilesReader.Instance.TryGetSongInfo(folderName);
+
+        void ShowDeleted()
+        {
+            _deleteButton.interactable = false;
+            _playButton.interactable = false;
+            cell?.SetDownloaded(false);
+        }
+
+        if (songInfo != null)
+        {
+            // Asks for confirmation and also removes the song from the song list.
+            SongInfoFilesReader.Instance.TryDeleteSong(songInfo, ShowDeleted);
+            return;
+        }
+
+        // On disk but not in the song list, e.g. a folder that could not be read.
+        AssetManager.DeleteCustomSong($"{AssetManager.SongsPath}{folderName}");
+        ShowDeleted();
     }
 
     public void StartPlaySong()

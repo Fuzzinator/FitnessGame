@@ -20,9 +20,6 @@ public class ErrorReporter : MonoBehaviour
     private const string ErrorBodyRequestSendData =
         "An error has occured that may affect gameplay. Would you like to help improve Shadow BoXR by sending error logs?";
 
-    private const string ERRORBODY =
-        "An error has occured that may affect gameplay. If you run into issues, restarting the game may be required.";
-
     private const string HasRequestedHelp = "PlayerHasBeenAskedToSendErrorLogs";
     private const string PlayerAgreedToHelp = "PlayerHasAgreedToSendErrorLogs";
 
@@ -71,35 +68,25 @@ public class ErrorReporter : MonoBehaviour
 
     private void DisplayNotification(string text, string stackTrace)
     {
-        var hasBeenPromptedToHelp = SettingsManager.GetSetting(HasRequestedHelp, false);
-        if (hasBeenPromptedToHelp)
+        // Errors are logged (and sent, if the player opted in) without interrupting play.
+        // The only pop-up left is the one-time question about sending logs.
+        if (PreventAsking || SettingsManager.GetSetting(HasRequestedHelp, false))
         {
-
-            if (!Suppressed)
-            {
-                var visuals =
-                    new Notification.NotificationVisuals(ERRORBODY, ERRORTITLE, autoTimeOutTime: 5f, popUp: true);
-                NotificationManager.RequestNotification(visuals);
-            }
+            return;
         }
-        else
+
+        var visuals =
+            new Notification.NotificationVisuals(ErrorBodyRequestSendData, ERRORTITLE, "Send Logs", "Opt Out", disableUI: true);
+        NotificationManager.RequestNotification(visuals, () =>
         {
-            if (!PreventAsking)
-            {
-                var visuals =
-                    new Notification.NotificationVisuals(ErrorBodyRequestSendData, ERRORTITLE, "Send Logs", "Opt Out", disableUI: true);
-                NotificationManager.RequestNotification(visuals, () =>
-                {
-                    SettingsManager.SetSetting(PlayerAgreedToHelp, true);
-                    SendErrorLog(text, stackTrace);
-                }, () =>
-                {
-                    SettingsManager.SetSetting(PlayerAgreedToHelp, false);
-                });
+            SettingsManager.SetSetting(PlayerAgreedToHelp, true);
+            SendErrorLog(text, stackTrace);
+        }, () =>
+        {
+            SettingsManager.SetSetting(PlayerAgreedToHelp, false);
+        });
 
-                SettingsManager.SetSetting(HasRequestedHelp, true);
-            }
-        }
+        SettingsManager.SetSetting(HasRequestedHelp, true);
     }
 
     /// <summary>
