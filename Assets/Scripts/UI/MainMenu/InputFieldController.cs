@@ -44,9 +44,16 @@ public class InputFieldController : MonoBehaviour
         _editFieldCompleted?.Invoke(_inputField.text);
 #elif UNITY_ANDROID
         _keyboard = TouchScreenKeyboard.Open(_inputField.text, TouchScreenKeyboardType.Search);
-        FocusTracker.Instance.OnFocusChanged.AddListener(EditFieldCompleteFromFocus);
+        OVRManager.InputFocusAcquired += InputFocusAquired;
         await UniTask.DelayFrame(1);
-#endif
+ #endif
+    }
+
+    private void InputFocusAquired()
+    {
+            OVRManager.InputFocusAcquired -= InputFocusAquired;
+        _inputField.text = _keyboard.text;
+        _editFieldCompleted?.Invoke(_inputField.text);
     }
 
     private void EditFieldCompleteFromFocus(bool focusState)

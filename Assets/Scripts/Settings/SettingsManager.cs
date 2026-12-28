@@ -26,7 +26,7 @@ public class SettingsManager : MonoBehaviour
 
     //public static readonly Quaternion DEFAULTGLOVEROTATION =
 #if UNITY_ANDROID// && !UNITY_EDITOR //Oculus Quest 2
-    private static readonly Quaternion Quest2Rotation = new Quaternion(0.18f, 0f, 0f, 0.98f);
+    private static readonly Quaternion Quest2Rotation = new Quaternion(0.707106829f, 0, 0, 0.707106829f);
 #elif UNITY_STANDALONE_WIN
     private static readonly Quaternion ViveWandRotation = new Quaternion(.615f, 0f, 0f, .8f);
     private static readonly Quaternion OculusTouchRotation = new Quaternion(0.7f, 0f, 0f, 0.71f);

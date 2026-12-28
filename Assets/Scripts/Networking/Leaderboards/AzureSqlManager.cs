@@ -46,6 +46,7 @@ public class AzureSqlManager : MonoBehaviour
 
     private async UniTaskVoid WarmServer()
     {
+        _warmingServer = false;
         while (!_serverRunning)
         {
             _warmingServer = true;

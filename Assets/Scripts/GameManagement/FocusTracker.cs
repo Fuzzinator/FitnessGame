@@ -10,7 +10,7 @@ public class FocusTracker : MonoBehaviour
 
     [field: SerializeField]
     public UnityEvent<bool> OnFocusChanged { get; private set; } = new UnityEvent<bool>();
-
+    
     public bool IsFocused
     {
         get;
