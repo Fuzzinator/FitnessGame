@@ -49,12 +49,14 @@ public class InputFieldController : MonoBehaviour
  #endif
     }
 
+#if UNITY_ANDROID
     private void InputFocusAquired()
     {
             OVRManager.InputFocusAcquired -= InputFocusAquired;
         _inputField.text = _keyboard.text;
         _editFieldCompleted?.Invoke(_inputField.text);
     }
+#endif
 
     private void EditFieldCompleteFromFocus(bool focusState)
     {
