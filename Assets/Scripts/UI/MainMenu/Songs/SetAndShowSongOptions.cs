@@ -138,6 +138,7 @@ public class SetAndShowSongOptions : MonoBehaviour
         _songInfo = songInfo;
         _difficultySets = difficultySets;
         //gameObject.SetActive(true);
+        _updatingOptions = true; // showing toggles can switch one on by itself
         _gameTypeToggleGroup.gameObject.SetActive(true);
         _difficultyToggleGroup.gameObject.SetActive(true);
         _playButton.gameObject.SetActive(true);
@@ -147,6 +148,7 @@ public class SetAndShowSongOptions : MonoBehaviour
         _gameTypeTexts[0].transform.parent.gameObject.SetActive(true);
         _typeDifficultyTexts[0].transform.parent.gameObject.SetActive(true);
         UpdateAvailableGameModes();
+        _updatingOptions = false;
 
         if (_autoPlayPreview && gameObject.activeInHierarchy)
         {
@@ -175,6 +177,7 @@ public class SetAndShowSongOptions : MonoBehaviour
 
     private void UpdateAvailableGameModes()
     {
+        _updatingOptions = true; // showing toggles can switch one on by itself
         _stopAutoPlay = false;
         gameObject.SetActive(false);
         _gameTypeTexts[0].transform.parent.gameObject.SetActive(false);
@@ -250,9 +253,11 @@ public class SetAndShowSongOptions : MonoBehaviour
         }
 
         var lowest = 10;
-        for (var i = 0; i < _activeDifficultySet.DifficultyInfos.Length; i++)
+        _updatingOptions = true;
+        var visible = VisibleDifficulties(_activeDifficultySet.DifficultyInfos);
+        for (var i = 0; i < visible.Length; i++)
         {
-            var difficulty = (int)_activeDifficultySet.DifficultyInfos[i].DifficultyAsEnum - 1;
+            var difficulty = (int)visible[i].DifficultyAsEnum - 1;
             if (difficulty < 0 || difficulty >= _typeDifficultyToggles.Length)
             {
                 continue;
@@ -278,7 +283,7 @@ public class SetAndShowSongOptions : MonoBehaviour
         var preferred = SettingsManager.GetSetting(DefaultDifficultySetting, lowest);
         var defaultSetting = lowest;
         var closest = int.MaxValue;
-        for (var i = 0; i < _typeDifficultyToggles.Length; i++)
+        for (var i = _typeDifficultyToggles.Length - 1; i >= 0; i--) // ties go to the harder one
         {
             var distance = Mathf.Abs(i - preferred);
             if (_typeDifficultyToggles[i].gameObject.activeSelf && distance < closest)
@@ -291,7 +296,8 @@ public class SetAndShowSongOptions : MonoBehaviour
         _typeDifficultyToggles[defaultSetting].SetIsOnWithoutNotify(true);
         _typeDifficultyHighlighters[defaultSetting].OnValueChanged(true);
 
-        SetSelectedDifficulty(_typeDifficultyToggles[defaultSetting]);
+        SetSelectedDifficulty(_typeDifficultyToggles[defaultSetting], false, false);
+        _updatingOptions = false;
     }
 
     public void SetSelectedType(Toggle toggle)
@@ -344,10 +350,47 @@ public class SetAndShowSongOptions : MonoBehaviour
 
     public void SetSelectedDifficulty(Toggle toggle)
     {
-        SetSelectedDifficulty(toggle, true);
+        SetSelectedDifficulty(toggle, true, true);
     }
 
-    private void SetSelectedDifficulty(Toggle toggle, bool updateDisplay)
+    private bool _updatingOptions;
+
+    // The game fills gaps with "Auto-" difficulties made from the hardest chart. Show only real ones,
+    // unless a mode has nothing else.
+    private static DifficultyInfo[] VisibleDifficulties(DifficultyInfo[] infos)
+    {
+        var real = new System.Collections.Generic.List<DifficultyInfo>();
+        foreach (var info in infos)
+        {
+            if (info.Difficulty != null && !info.Difficulty.StartsWith("Auto-"))
+            {
+                real.Add(info);
+            }
+        }
+
+        if (real.Count == 0)
+        {
+            return infos;
+        }
+
+        // Older imports can have lost the entry for the hardest chart; keep that chart playable.
+        for (var i = infos.Length - 1; i >= 0; i--)
+        {
+            var info = infos[i];
+            if (info.Difficulty != null && info.Difficulty.StartsWith("Auto-"))
+            {
+                if (!real.Exists(r => r.FileName == info.FileName))
+                {
+                    real.Add(info);
+                }
+                break;
+            }
+        }
+
+        return real.ToArray();
+    }
+
+    private void SetSelectedDifficulty(Toggle toggle, bool updateDisplay, bool remember)
     {
         if (!toggle.isOn || _activeDifficultySet.DifficultyInfos.Length == 0)
         {
@@ -393,7 +436,11 @@ public class SetAndShowSongOptions : MonoBehaviour
         _selectedDifficulty = _activeDifficultySet.DifficultyInfos[dificultyID].Difficulty;
         _difficultyEnum = _activeDifficultySet.DifficultyInfos[dificultyID].DifficultyAsEnum;
 
-        SettingsManager.SetSetting(DefaultDifficultySetting, (int)_difficultyEnum - 1);
+        // Only a choice the player made is remembered, not a fallback for this map.
+        if (remember && !_updatingOptions)
+        {
+            SettingsManager.SetSetting(DefaultDifficultySetting, (int)_difficultyEnum - 1);
+        }
 
         if (!updateDisplay)
         {
@@ -410,8 +457,11 @@ public class SetAndShowSongOptions : MonoBehaviour
         modeToggle.SetIsOnWithoutNotify(true);
         SetSelectedType(modeToggle, false);
 
+        // A workout can ask for a hidden "Auto" difficulty, so show its button.
+        difficultyToggle.gameObject.SetActive(true);
+        _typeDifficultyTexts[(int)difficulty - 1].gameObject.SetActive(true);
         difficultyToggle.SetIsOnWithoutNotify(true);
-        SetSelectedDifficulty(difficultyToggle, false);
+        SetSelectedDifficulty(difficultyToggle, false, false);
 
         _songRecordsDisplay?.RefreshDisplay();
     }

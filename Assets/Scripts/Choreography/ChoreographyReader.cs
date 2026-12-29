@@ -44,6 +44,12 @@ public class ChoreographyReader : MonoBehaviour, IOrderedInitialize
 
     public float TimeToPoint { get; set; }
 
+    private static bool IsConvertedSong => SongInfoReader.Instance.songInfo.isCustomSong;
+    private static bool UsesMapObstacles =>
+        PlaylistManager.Instance.TargetGameMode is not (GameMode.LegDay or GameMode.NoObstacles);
+    private static float SecondsPerBeat =>
+        60f / SongInfoReader.Instance.BeatsPerMinute / PlaylistManager.Instance.SongSpeedMod;
+
 
     [Header("Settings")]
     [SerializeField]
@@ -133,6 +139,12 @@ public class ChoreographyReader : MonoBehaviour, IOrderedInitialize
             return;
         }
 
+        if (item.IsCustomSong)
+        {
+            ChartTiming.Apply(_choreography, $"{AssetManager.SongsPath}{item.FileLocation}", _difficultyInfo.FileName,
+                item.SongInfo.BeatsPerMinute);
+        }
+
         finishedLoadingSong?.Invoke();
     }
 
@@ -155,6 +167,14 @@ public class ChoreographyReader : MonoBehaviour, IOrderedInitialize
             GetChoreographSequenceables();
             _formationObsCount = 0;
             UpdateFormation();
+            if (IsConvertedSong && _formations != null)
+            {
+                var sequencer = FindObjectOfType<ChoreographySequencer>();
+                if (sequencer != null)
+                {
+                    PunchFlow.Apply(_formations, SecondsPerBeat, sequencer.CurrentStance);
+                }
+            }
             _choreography = new Choreography();
         }
 
@@ -172,6 +192,16 @@ public class ChoreographyReader : MonoBehaviour, IOrderedInitialize
         }
 
         var targetGameMode = PlaylistManager.Instance.TargetGameMode;
+
+        // Converted maps: tidy the walls, then thin the notes with the beat in mind.
+        if (IsConvertedSong && _choreography != null)
+        {
+            if (UsesMapObstacles)
+            {
+                ObstacleCleaner.Clean(_choreography, SecondsPerBeat);
+            }
+            _choreography.SetNotes(NotePicker.Thin(Notes, _difficultyInfo.MinTargetSpace, SecondsPerBeat));
+        }
 
         var notes = Notes;
         var obstacles = Obstacles;
@@ -417,6 +447,18 @@ public class ChoreographyReader : MonoBehaviour, IOrderedInitialize
     private void UpdateFormation()
     {
         MergeSequences();
+
+        if (IsConvertedSong && UsesMapObstacles)
+        {
+            // No targets inside obstacles.
+            for (var i = 0; i < _sequenceables.Count; i++)
+            {
+                if (_sequenceables[i].HasObstacle && _sequenceables[i].HasNote)
+                {
+                    _sequenceables[i] = _sequenceables[i].RemoveNote();
+                }
+            }
+        }
 
         ChoreographyFormation lastSequence = new ChoreographyFormation();
 

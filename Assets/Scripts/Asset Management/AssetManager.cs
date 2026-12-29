@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.IO;
 using System.Collections.Generic;
 using System.Threading;
@@ -613,6 +614,7 @@ public class AssetManager : MonoBehaviour
         var directories = Directory.GetDirectories(SongsPath);
 
         var songFailed = false;
+        var frame = System.Diagnostics.Stopwatch.StartNew();
         for (int i = 0; i < directories.Length; i++)
         {
             var dir = directories[i];
@@ -638,15 +640,37 @@ public class AssetManager : MonoBehaviour
             SongInfo item = null;
             try
             {
-                item = await GetSingleCustomSong(dir, cancellationSource.Token, skipUpdating: skipUpdating);
+                if (!skipUpdating)
+                {
+                    item = TryGetCachedSong(dir) ?? TryLoadConvertedSong(dir);
+                }
+
+                if (item == null)
+                {
+                    item = await GetSingleCustomSong(dir, cancellationSource.Token, skipUpdating: skipUpdating);
+                    frame.Restart();
+                }
             }
             catch (Exception ex)
             {
                 Debug.LogError($"{ex.Message}-{ex.StackTrace}");
             }
 
+            // Spread a large library over frames without waiting a frame per song.
+            if (frame.ElapsedMilliseconds > 8)
+            {
+                await UniTask.Yield();
+                cancellationSource.Token.ThrowIfCancellationRequested();
+                frame.Restart();
+            }
+
             if (item != null)
             {
+                if (!skipUpdating)
+                {
+                    SongCache[dir] = (GetSongStamp(dir), item);
+                }
+
                 if (!string.IsNullOrWhiteSpace(item.SongID))
                 {
                     if (!item.AutoConverted)
@@ -895,9 +919,58 @@ public class AssetManager : MonoBehaviour
     }
 #endif
 
+    // Songs already loaded this session, so menus don't read the whole library again.
+    private static readonly Dictionary<string, (long stamp, SongInfo song)> SongCache =
+        new Dictionary<string, (long stamp, SongInfo song)>();
+
+    private static long GetSongStamp(string folder)
+    {
+        var info = Path.Combine(folder, SONGINFONAME);
+        var stamp = Directory.GetLastWriteTimeUtc(folder).Ticks;
+        return File.Exists(info) ? stamp ^ File.GetLastWriteTimeUtc(info).Ticks : stamp;
+    }
+
+    private static SongInfo TryGetCachedSong(string folder)
+    {
+        return SongCache.TryGetValue(folder, out var cached) && cached.stamp == GetSongStamp(folder)
+            ? cached.song
+            : null;
+    }
+
+    // A song that an earlier run already processed only needs its info file read.
+    private static SongInfo TryLoadConvertedSong(string folder)
+    {
+        try
+        {
+            var path = Path.Combine(folder, SONGINFONAME);
+            if (!File.Exists(path) || File.Exists(Path.Combine(folder, ConvertedAltSongInfoName)) ||
+                (File.GetAttributes(path) & FileAttributes.ReadOnly) != 0)
+            {
+                return null;
+            }
+
+            var song = JsonUtility.FromJson<SongInfo>(File.ReadAllText(path));
+            var directory = new DirectoryInfo(folder);
+            if (song == null || !song.isCustomSong || song.SongLength < 1 || song.fileLocation != directory.Name ||
+                song.DifficultySets == null ||
+                !song.DifficultySets.Any(s => s.MapGameMode == GameModeManagement.GameMode.LegDay))
+            {
+                return null;
+            }
+
+            song.DownloadedDate = directory.CreationTime;
+            return song;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning($"Quick load failed for {folder}: {ex.Message}");
+            return null;
+        }
+    }
+
     public static async UniTask<SongInfo> GetSingleCustomSong(string fileLocation, CancellationToken token, string songID = null, float songScore = -1f, bool skipUpdating = false)
     {
-        var fileCorrupted = false;
+        // Beat Saber v4 maps have to be rewritten before the files are listed.
         BeatSaberV4Converter.TryConvert(fileLocation);
 
         var info = new DirectoryInfo(fileLocation);

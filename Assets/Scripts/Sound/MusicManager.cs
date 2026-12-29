@@ -144,8 +144,26 @@ public class MusicManager : BaseGameStateListener, IOrderedInitialize
         finishedLoadingSong?.Invoke();
     }
 
+    // How long after the targets' clock the current song was deliberately started.
+    public float StartDelay { get; private set; }
+
+    public bool TryGetSongPosition(out double seconds)
+    {
+        seconds = 0;
+        if (_musicAudioSource == null || !_musicAudioSource.isPlaying || _musicAudioSource.clip == null)
+        {
+            return false;
+        }
+
+        var clip = _musicAudioSource.clip;
+        seconds = (double)_musicAudioSource.timeSamples / clip.frequency / Mathf.Max(_musicAudioSource.pitch, 0.01f);
+        // Ignore the very start, before the position is reliable.
+        return seconds > 0.2;
+    }
+
     public void StartNewSequence()
     {
+        StartDelay = 0;
         PlayMusic();
     }
 
@@ -177,6 +195,7 @@ public class MusicManager : BaseGameStateListener, IOrderedInitialize
         {
             _cancellationSource?.Dispose();
             _cancellationSource = CancellationTokenSource.CreateLinkedTokenSource(_cancellationToken);
+            StartDelay = Mathf.Max(SongInfoReader.Instance.songInfo.SongStartDelay, 0);
             if (SongInfoReader.Instance.songInfo.SongStartDelay > 0)
             {
                 await UniTask.Delay(TimeSpan.FromSeconds(SongInfoReader.Instance.songInfo.SongStartDelay),

@@ -150,8 +150,38 @@ public class ChoreographySequencer : MonoBehaviour
         CurrentStance = PlaylistManager.Instance.CurrentPlaylist.StartingSide;
     }
 
+    // Offset the targets should run ahead of the music.
+    private const float TargetLeadSeconds = 0.022f;
+    private readonly List<float> _driftSamples = new List<float>(90);
+
+    // Keeps the targets' clock in step with the audio that is actually playing.
+    private void Update()
+    {
+        if (!SequenceRunning || GameStateManager.Instance.CurrentGameState != GameState.Playing ||
+            MusicManager.Instance == null || !MusicManager.Instance.TryGetSongPosition(out var music))
+        {
+            _driftSamples.Clear();
+            return;
+        }
+
+        _driftSamples.Add((float)(Time.time - _songStartTime - _pauseOffset - music));
+        if (_driftSamples.Count < 90)
+        {
+            return;
+        }
+
+        _driftSamples.Sort();
+        var drift = _driftSamples[45] - TargetLeadSeconds - MusicManager.Instance.StartDelay;
+        _driftSamples.Clear();
+        if (Mathf.Abs(drift) > 0.006f && Mathf.Abs(drift) < 5f)
+        {
+            _songStartTime += drift;
+        }
+    }
+
     public void InitializeSequence()
     {
+        var initializeStarted = Time.realtimeSinceStartup;
         if (ChoreographyReader.Instance == null)
         {
             Debug.LogError("No ChoreographyReader");
@@ -170,7 +200,9 @@ public class ChoreographySequencer : MonoBehaviour
             return;
         }
 
-        _songStartTime = Time.time;
+        // Preparing the chart takes a while, and the music only starts afterwards.
+        _driftSamples.Clear();
+        _songStartTime = Time.time + Mathf.Min(Time.realtimeSinceStartup - initializeStarted, 2f);
         _delayStartTime = 0;
         _pauseOffset = 0;
 
