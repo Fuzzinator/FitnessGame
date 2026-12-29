@@ -106,6 +106,12 @@ public struct ChoreographyNote// : ISequenceable
         return this;
     }
 
+    public ChoreographyNote SetTime(float time)
+    {
+        _time = time;
+        return this;
+    }
+
     public ChoreographyNote SetCutDirection(CutDirection direction)
     {
         _cutDirection = direction;

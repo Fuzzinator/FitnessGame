@@ -26,6 +26,13 @@ namespace EnhancedUI.EnhancedScroller
             _canScroll = canScroll;
         }
 
+        public int PageNumber => _currentPageNumber;
+
+        public void RestorePage(int pageNumber)
+        {
+            _currentPageNumber = Mathf.Max(pageNumber, 0);
+        }
+
         public void ResetPage()
         {
             _currentPageNumber = 0;

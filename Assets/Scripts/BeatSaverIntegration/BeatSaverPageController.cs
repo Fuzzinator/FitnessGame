@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -65,13 +66,19 @@ public class BeatSaverPageController : MonoBehaviour
     [SerializeField]
     private TMP_Dropdown_XRSupport _sortDropdown;
 
-    private Page _activePage;
-    private Page _nextPage;
+    // Kept between visits to the page, including across menu reloads.
+    private static Page _activePage;
+    private static Page _nextPage;
+    private static Beatmap _lastSelected;
+    private static SearchTextFilterOption _lastSortOption;
+    private static int _lastSortValue;
+    private static float _lastScroll; // 0 = top, 1 = bottom, as ReloadData expects
+    private static int _lastPageNumber;
 
     private CancellationToken _token;
     private CancellationTokenSource _cancellationTokenSource;
     private CancellationTokenSource _downloadsTokenSource;
-    private BeatSaver _beatSaver;
+    private static BeatSaver _beatSaver;
     private LevelFileManagement _levelFileManagement;
     private SearchTextFilterOption _currentSortOption;
 
@@ -98,7 +105,7 @@ public class BeatSaverPageController : MonoBehaviour
     public void Initialize()
     {
         _token = this.GetCancellationTokenOnDestroy();
-        _beatSaver = new BeatSaver(Application.productName, Version.Parse(Application.version));
+        _beatSaver ??= new BeatSaver(Application.productName, Version.Parse(Application.version));
         _scrollerController.SetPageController(this);
 
         ZipFileManagement.Initialize(AssetManager.SongsPath);
@@ -113,6 +120,14 @@ public class BeatSaverPageController : MonoBehaviour
 
     private void OnDisable()
     {
+        if (_activePage != null && _scroller != null)
+        {
+            _lastPageNumber = _scroller.PageNumber;
+            // The list is empty while another page is loading; start that one at the top.
+            _lastScroll = _allBeatmaps.Count > 0 && _scroller.ScrollRect != null
+                ? Mathf.Clamp01(1f - _scroller.ScrollRect.verticalNormalizedPosition)
+                : 0f;
+        }
         if (_audioSource != null && _audioSource.isPlaying)
         {
             _audioSource.Stop();
@@ -189,8 +204,76 @@ public class BeatSaverPageController : MonoBehaviour
         //RequestLatestAsync().Forget();
     }
 
+    private bool TryRestorePage()
+    {
+        if (_activePage == null || _lastSortOption == null)
+        {
+            return false;
+        }
+
+        RestorePageAsync().Forget();
+        return true;
+    }
+
+    private async UniTaskVoid RestorePageAsync()
+    {
+        _currentSortOption = _lastSortOption;
+        _inputField.SetTextWithoutNotify(_currentSortOption.Query);
+        _sortDropdown.SetValueWithoutNotify(_lastSortValue);
+        var scroll = _lastScroll;
+        var selected = _lastSelected;
+        var pageNumber = _lastPageNumber;
+
+        await RefreshToken();
+
+        // Leaving mid-load can leave both pages pointing at the same one.
+        if (_nextPage == _activePage)
+        {
+            try
+            {
+                _nextPage = await _activePage.Next(_cancellationTokenSource.Token, _loadingProgressObj.ProgressDisplay);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"Could not reload the next page: {ex.Message}");
+                _nextPage = null;
+            }
+        }
+        ShowLoading(false);
+        _cellView = null;
+        _allBeatmaps.Clear();
+        AddMatches(_activePage);
+        AddMatches(_nextPage);
+        _scroller.RestorePage(pageNumber);
+        _scrollerController.SetBeatmaps(_allBeatmaps, scroll).Forget();
+        _scroller.SetCanScroll(true);
+
+        if (selected != null)
+        {
+            SetActiveBeatmap(selected);
+        }
+    }
+
+    // BeatSaver's search is loose; only list results that contain what was typed.
+    private void AddMatches(Page page)
+    {
+        if (page == null)
+        {
+            return;
+        }
+
+        var query = _currentSortOption?.Query;
+        _allBeatmaps.AddRange(page.Beatmaps.Where(b => TextSearch.Matches(query,
+            b.Metadata.SongName, b.Metadata.SongAuthorName, b.Metadata.LevelAuthorName, b.Name)));
+    }
+
     public void InitializeServerConnection()
     {
+        if (TryRestorePage())
+        {
+            return;
+        }
+
         ShowLoading(true);
         _currentSortOption = SearchTextFilterOption.Rating;
         _currentSortOption.Query = _inputField.text;
@@ -201,6 +284,11 @@ public class BeatSaverPageController : MonoBehaviour
 
     public void RequestHighestRated()
     {
+        if (TryRestorePage())
+        {
+            return;
+        }
+
         _sortDropdown.SetValueWithoutNotify(RatingSortMode);
         ShowLoading(true);
         _currentSortOption = SearchTextFilterOption.Rating;
@@ -755,6 +843,8 @@ public class BeatSaverPageController : MonoBehaviour
         ShowLoading(false);
         _allBeatmaps.Clear();
 
+        _lastSortOption = _currentSortOption;
+        _lastSortValue = _sortDropdown.value;
         _scrollerController.SetBeatmaps(_allBeatmaps, resetPageIndex: true).Forget();
         _scrollerController.Refresh();
         _scroller.SetCanScroll(false);
@@ -771,12 +861,14 @@ public class BeatSaverPageController : MonoBehaviour
 
         ShowLoading(false);
         _allBeatmaps.Clear();
-        _allBeatmaps.AddRange(_activePage.Beatmaps);
+        AddMatches(_activePage);
         if (_nextPage != null)
         {
-            _allBeatmaps.AddRange(_nextPage.Beatmaps);
+            AddMatches(_nextPage);
         }
 
+        _lastSortOption = _currentSortOption;
+        _lastSortValue = _sortDropdown.value;
         _scrollerController.SetBeatmaps(_allBeatmaps, resetPageIndex: true).Forget();
         _scroller.SetCanScroll(true);
     }
@@ -789,12 +881,14 @@ public class BeatSaverPageController : MonoBehaviour
 
         ShowLoading(false);
         _allBeatmaps.Clear();
-        _allBeatmaps.AddRange(_activePage.Beatmaps);
+        AddMatches(_activePage);
         if (_nextPage != null)
         {
-            _allBeatmaps.AddRange(_nextPage.Beatmaps);
+            AddMatches(_nextPage);
         }
 
+        _lastSortOption = _currentSortOption;
+        _lastSortValue = _sortDropdown.value;
         _scrollerController.SetBeatmaps(_allBeatmaps).Forget();
         _scroller.SetCanScroll(true);
     }
@@ -821,15 +915,17 @@ public class BeatSaverPageController : MonoBehaviour
     {
         if (_activePage != null)
         {
-            _allBeatmaps.AddRange(_activePage.Beatmaps);
+            AddMatches(_activePage);
         }
         if (_nextPage != null)
         {
-            _allBeatmaps.AddRange(_nextPage.Beatmaps);
+            AddMatches(_nextPage);
         }
         await UniTask.SwitchToMainThread(_cancellationTokenSource.Token);
         ShowLoading(false);
         _scrollerController.Enable();
+        _lastSortOption = _currentSortOption;
+        _lastSortValue = _sortDropdown.value;
         _scrollerController.SetBeatmaps(_allBeatmaps, scrollValue).Forget();
         _scroller.SetCanScroll(true);
     }
@@ -837,6 +933,7 @@ public class BeatSaverPageController : MonoBehaviour
     public void SetActiveBeatmap(Beatmap beatmap)
     {
         _activeBeatmap = beatmap;
+        _lastSelected = beatmap;
         UpdateUI().Forget();
     }
 
