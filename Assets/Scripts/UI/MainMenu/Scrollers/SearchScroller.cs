@@ -1,11 +1,12 @@
+using Cysharp.Threading.Tasks;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-using Cysharp.Threading.Tasks;
 using TMPro;
 using UI.Scrollers;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class SearchScroller : MonoBehaviour
 {
@@ -28,15 +29,23 @@ public class SearchScroller : MonoBehaviour
     
     public void StartEditTextField()
     {
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR
-        KeyboardManager.Instance.ActivateKeyboard(_searchField, string.Empty);
-#elif UNITY_ANDROID
+//#if UNITY_STANDALONE_WIN || UNITY_EDITOR
+        //KeyboardManager.Instance.ActivateKeyboard(_searchField, string.Empty);
+#if UNITY_ANDROID
         _keyboard = TouchScreenKeyboard.Open(_searchField.text, TouchScreenKeyboardType.Search);
-        FocusTracker.Instance.OnFocusChanged.AddListener(EditFieldCompleteFromFocus);
+        OVRManager.InputFocusAcquired += InputFocusAquired;
+        //FocusTracker.Instance.OnFocusChanged.AddListener(EditFieldCompleteFromFocus);
 #endif
     }
 
 #if UNITY_ANDROID
+
+    private void InputFocusAquired()
+    {
+        OVRManager.InputFocusAcquired -= InputFocusAquired;
+        _searchField.text = _keyboard.text;
+    }
+
     private void EditFieldCompleteFromFocus(bool focusState)
     {
         if (!focusState)

@@ -162,18 +162,24 @@ namespace UI
                 _statusDisplayBackground.gameObject.SetActive(true);
                 return;
             }
-            else if (!NetworkConnectionManager.Instance.NetworkConnected)
+            else
             {
-                _statusDisplay.SetText("Not connected to the internet. Online leaderboards unavailable.");
+                _statusDisplay.SetText("Online leaderboards temporarily unavailable.");
                 _statusDisplayBackground.gameObject.SetActive(true);
                 return;
             }
-            else if (!AzureSqlManager.Instance.ServerIsRunning)
-            {
-                _statusDisplay.SetText("Contacting server. If this is the first time this session, it may take some time.");
-                _statusDisplayBackground.gameObject.SetActive(true);
-            }
-            var songRecord = await AzureSqlManager.Instance.GetTopLeaderboard(_songInfo, _showSongOptions.DifficultyAsEnum, _showSongOptions.SelectedGameMode, _cancellationToken.Token);
+                /*else if (!NetworkConnectionManager.Instance.NetworkConnected)
+                {
+                    _statusDisplay.SetText("Not connected to the internet. Online leaderboards unavailable.");
+                    _statusDisplayBackground.gameObject.SetActive(true);
+                    return;
+                }
+                else if (!AzureSqlManager.Instance.ServerIsRunning)
+                {
+                    _statusDisplay.SetText("Contacting server. If this is the first time this session, it may take some time.");
+                    _statusDisplayBackground.gameObject.SetActive(true);
+                }*/
+                var songRecord = await AzureSqlManager.Instance.GetTopLeaderboard(_songInfo, _showSongOptions.DifficultyAsEnum, _showSongOptions.SelectedGameMode, _cancellationToken.Token);
             _statusDisplay.ClearText();
             _statusDisplayBackground.gameObject.SetActive(false);
             if (songRecord != null)
